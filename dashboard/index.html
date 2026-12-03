@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Framework benchmark — live</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --bg: #f6f6f4;
+  --surface-1: #ffffff;
+  --border: #e4e4e0;
+  --grid: #ececea;
+  --axis: #c9c9c4;
+  --text-primary: #191919;
+  --text-secondary: #666666;
+  --accent: #191919;
+  --good: #0aac23;
+  --warning: #fbb315;
+  --critical: #dc3c3d;
+  --banner: #fff7e0;
+  --s-laravel-php: #257de0;
+  --s-laravel-rust: #f47230;
+  --s-laravel-go: #00b894;
+  --s-nestjs: #f2a600;
+  --s-db: #8a8a85;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --bg: #111111; --surface-1: #191919; --border: #2c2c2c; --grid: #262626; --axis: #3d3d3d;
+    --text-primary: #efefef; --text-secondary: #9c9c9c; --accent: #efefef; --banner: #2a2414;
+    --s-laravel-php: #338ced; --s-laravel-rust: #e76624; --s-laravel-go: #00a888; --s-nestjs: #d28e05; --s-db: #7c7c78;
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --bg: #111111; --surface-1: #191919; --border: #2c2c2c; --grid: #262626; --axis: #3d3d3d;
+  --text-primary: #efefef; --text-secondary: #9c9c9c; --accent: #efefef; --banner: #2a2414;
+  --s-laravel-php: #338ced; --s-laravel-rust: #e76624; --s-laravel-go: #00a888; --s-nestjs: #d28e05; --s-db: #7c7c78;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body { font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+.viz-root { background: var(--bg); color: var(--text-primary); min-height: 100vh; padding: 20px 24px 48px; }
+.num { font-variant-numeric: tabular-nums; }
+.muted { color: var(--text-secondary); }
+h1 { font-size: 20px; margin: 0; letter-spacing: -0.01em; }
+h2 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-secondary); margin: 0 0 12px; }
+.wrap { max-width: 1320px; margin: 0 auto; display: grid; gap: 16px; }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; }
+.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.spacer { flex: 1; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 960px) { .grid2 { grid-template-columns: 1fr; } }
+
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border); font-size: 12px; font-weight: 600; }
+.pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-secondary); }
+.pill.on .dot { background: var(--good); animation: pulse 1.2s infinite; }
+.pill.bad .dot { background: var(--critical); }
+@keyframes pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .pill.on .dot, .cell.run { animation: none !important; } }
+.controls { display: flex; gap: 18px; flex-wrap: wrap; align-items: flex-end; }
+.controls fieldset { border: 0; padding: 0; margin: 0; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.controls fieldset:disabled { opacity: .5; }
+.controls legend { font-size: 11px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 4px; padding: 0; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; user-select: none; font-size: 13px; }
+.chip input { margin: 0; }
+.sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex: none; }
+input[type=number], input[type=text], input[type=password], select { font: inherit; background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border); border-radius: 8px; padding: 5px 8px; width: 76px; }
+button { font: inherit; font-weight: 600; border-radius: 8px; padding: 7px 16px; cursor: pointer; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); }
+button.primary { background: var(--accent); color: var(--surface-1); border-color: var(--accent); }
+button.small { padding: 4px 10px; font-size: 12px; }
+button:disabled { opacity: .45; cursor: not-allowed; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; padding: 5px 12px; font-weight: 500; }
+.seg button[aria-pressed=true] { background: var(--accent); color: var(--surface-1); }
+
+.banner { background: var(--banner); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 14px; }
+.banner b { font-weight: 700; }
+
+.pipe { display: grid; gap: 4px; }
+.pipe .hdr { font-size: 11px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: .05em; text-align: center; }
+.pipe .name { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; }
+.cell { height: 34px; border-radius: 6px; background: var(--grid); display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--text-secondary); }
+.cell.done { background: transparent; border: 1px solid var(--border); color: var(--text-primary); font-weight: 600; }
+.cell.warm { outline: 2px dashed var(--text-secondary); outline-offset: -2px; background: transparent; }
+.cell.run { outline: 2px solid var(--text-primary); outline-offset: -2px; background: transparent; color: var(--text-primary); font-weight: 600; animation: pulse 1.2s infinite; }
+
+.now { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.now .who { font-size: 22px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+.now .who .sw { width: 14px; height: 14px; }
+.tiles { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-bottom: 14px; }
+@media (max-width: 960px) { .tiles { grid-template-columns: repeat(3, 1fr); } }
+.tile { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+.tile .k { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-secondary); }
+.tile .v { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
+.tile .v small { font-size: 12px; font-weight: 500; color: var(--text-secondary); margin-left: 2px; }
+.progress { height: 4px; background: var(--grid); border-radius: 2px; overflow: hidden; margin-top: 4px; }
+.progress > div { height: 100%; background: var(--text-primary); width: 0; transition: width .9s linear; }
+
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; overflow: visible; }
+.chart text { fill: var(--text-secondary); font-size: 11px; }
+.chart .lbl { fill: var(--text-primary); font-size: 12px; font-weight: 600; }
+.chart .val { fill: var(--text-primary); font-size: 12px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; margin-bottom: 6px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.empty { color: var(--text-secondary); font-size: 13px; padding: 28px 0; text-align: center; }
+#tip { position: fixed; pointer-events: none; z-index: 10; background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 12px; box-shadow: 0 6px 24px rgba(0,0,0,.18); display: none; min-width: 140px; }
+#tip .t { font-weight: 700; margin-bottom: 4px; }
+#tip .r { display: flex; align-items: center; gap: 6px; justify-content: space-between; }
+#tip .r span:first-child { display: inline-flex; gap: 6px; align-items: center; }
+
+.bars { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 18px 28px; }
+.bars h3 { font-size: 13px; margin: 0 0 6px; font-weight: 600; }
+.bars h3 code { font-weight: 500; color: var(--text-secondary); font-size: 12px; }
+
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { padding: 7px 10px; border-bottom: 1px solid var(--border); text-align: right; vertical-align: top; }
+th:first-child, td:first-child { text-align: left; }
+th { font-size: 11px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+tr.sel td { background: var(--grid); }
+pre.log { margin: 0; max-height: 220px; overflow: auto; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text-secondary); white-space: pre-wrap; }
+details summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+.err { color: var(--critical); font-size: 13px; }
+.ok { color: var(--good); font-size: 13px; }
+
+.stack { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 14px; }
+.stack .s { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+.stack .s h3 { margin: 0 0 8px; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+.stack dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13px; }
+.stack dt { color: var(--text-secondary); }
+.stack dd { margin: 0; }
+.method { margin: 14px 0 0; padding-left: 18px; color: var(--text-secondary); font-size: 13px; }
+.method li { margin: 3px 0; }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<div class="wrap">
+
+  <div class="row">
+    <div>
+      <h1>Laravel PHP · Laravel Rust · Laravel Go · NestJS</h1>
+      <div class="muted">Live benchmark — one framework at a time, 1 CPU core each, same Postgres</div>
+    </div>
+    <div class="spacer"></div>
+    <span class="muted" id="viewers"></span>
+    <span id="pill" class="pill"><span class="dot"></span><span id="pillText">connecting…</span></span>
+    <button id="shotBtn" class="primary" hidden data-noshot>📸 Full screenshot</button>
+    <div class="seg" role="group" aria-label="Theme" data-noshot>
+      <button data-theme-btn="light" aria-pressed="false">Light</button>
+      <button data-theme-btn="auto" aria-pressed="true">Auto</button>
+      <button data-theme-btn="dark" aria-pressed="false">Dark</button>
+    </div>
+  </div>
+
+  <div id="lockBanner" class="banner" hidden></div>
+  <div id="shotInfo" hidden></div>
+
+  <div class="card" data-noshot>
+    <div class="controls">
+      <fieldset id="appPick"></fieldset>
+      <fieldset id="epPick"></fieldset>
+      <fieldset id="loadPick"><legend>Load</legend>
+        <label class="muted">VUs <input id="vus" type="number" min="1" max="1024" value="64"></label>
+        <label class="muted">Run <input id="duration" type="text" value="30s"></label>
+        <label class="muted">Warm-up <input id="warmup" type="text" value="10s"></label>
+      </fieldset>
+    </div>
+    <div class="controls" style="margin-top:12px">
+      <fieldset><legend>Your name</legend><input id="by" type="text" maxlength="40" placeholder="Nagorik-01" style="width:150px"></fieldset>
+      <fieldset id="keyBox"><legend>Access key</legend><input id="key" type="password" placeholder="ask the host" style="width:170px"><button id="keyBtn" class="small">Unlock</button></fieldset>
+      <fieldset><legend>&nbsp;</legend>
+        <label class="chip" title="Delete the current results before this run. Past runs stay in History."><input id="fresh" type="checkbox"> Clear old results</label>
+        <button id="startBtn" class="primary">Start</button>
+        <button id="stopBtn" disabled>Stop</button>
+      </fieldset>
+      <div id="msg" class="err"></div>
+    </div>
+    <div class="muted" id="eta" style="font-size:12px;margin-top:8px"></div>
+  </div>
+
+  <div class="card">
+    <h2>Progress</h2>
+    <div id="pipe" class="pipe"></div>
+  </div>
+
+  <div class="card" id="nowCard">
+    <h2>Now running</h2>
+    <div class="now">
+      <div class="who" id="who"></div>
+      <div class="muted" id="whoSub"></div>
+    </div>
+    <div class="progress" style="margin:-4px 0 14px"><div id="prog"></div></div>
+    <div class="tiles">
+      <div class="tile"><div class="k">Requests / s</div><div class="v num" id="tRps">—</div></div>
+      <div class="tile"><div class="k">Latency p50</div><div class="v num" id="tP50">—</div></div>
+      <div class="tile"><div class="k">Latency p95</div><div class="v num" id="tP95">—</div></div>
+      <div class="tile"><div class="k">Errors</div><div class="v num" id="tErr">—</div></div>
+      <div class="tile"><div class="k">App CPU (limit 100%)</div><div class="v num" id="tCpu">—</div></div>
+      <div class="tile"><div class="k">App memory</div><div class="v num" id="tMem">—</div></div>
+    </div>
+    <div class="grid2">
+      <div>
+        <h2>Requests per second, this run</h2>
+        <div class="chart" id="liveRps"></div>
+      </div>
+      <div>
+        <h2>CPU %, this run</h2>
+        <div class="chart" id="liveCpu"></div>
+        <div class="muted" id="k6note" style="font-size:12px;margin-top:4px"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="histBanner" class="banner" hidden data-noshot></div>
+
+  <div class="card" id="raceCard">
+    <div class="row" style="margin-bottom:10px">
+      <h2 style="margin:0">Race — requests per second over time</h2>
+      <div class="spacer"></div>
+      <div class="seg" id="raceTabs" role="group" aria-label="Endpoint"></div>
+    </div>
+    <div class="chart" id="race"></div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="margin-bottom:12px">
+      <h2 style="margin:0" id="resultsTitle">Results — requests per second (higher is better)</h2>
+      <div class="spacer"></div>
+      <button id="pngBtn" class="small" data-noshot>Results PNG</button>
+      <div class="seg" role="group" aria-label="View" data-noshot>
+        <button id="viewChart" aria-pressed="true">Chart</button>
+        <button id="viewTable" aria-pressed="false">Table</button>
+      </div>
+    </div>
+    <div id="bars" class="bars"></div>
+    <div id="table" hidden></div>
+  </div>
+
+  <div class="card" id="historyCard">
+    <h2>History — last 10 runs</h2>
+    <div id="history"></div>
+  </div>
+
+  <div class="card">
+    <h2>Tech stack &amp; method</h2>
+    <div id="stack" class="stack"></div>
+    <ul class="method" id="method"></ul>
+  </div>
+
+  <div class="card" data-noshot>
+    <details>
+      <summary>Log</summary>
+      <pre class="log" id="log"></pre>
+    </details>
+  </div>
+</div>
+</div>
+<div id="tip"></div>
+
+<script>
+const NAMES = { 'laravel-php': 'Laravel PHP', 'laravel-rust': 'Laravel Rust', 'laravel-go': 'Laravel Go', 'nestjs': 'NestJS' };
+const EP = {
+  ping: 'GET /api/v1/ping — tiny JSON',
+  json: 'GET /api/v1/json — 50 objects, no DB',
+  chirps: 'GET /api/v1/chirps?page=N — paginated + author',
+  chirp: 'GET /api/v1/chirps/{id} — one row + author',
+  mixed: "Mixed — Laravel's official traffic mix",
+};
+const ACTIVE = ['building', 'starting', 'warmup', 'run'];
+const color = (app) => `var(--s-${app})`;
+const fmt = (n, d = 0) => n == null || isNaN(n) ? '—' : Number(n).toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: d });
+const ms = (n) => n == null ? '—' : n < 10 ? fmt(n, 2) : n < 100 ? fmt(n, 1) : fmt(n, 0);
+const $ = (id) => document.getElementById(id);
+// Replace HTML only when it changed, so buttons aren't swapped out under the cursor.
+const setHTML = (id, html) => { const el = $(id); if (el._html !== html) { el.innerHTML = html; el._html = html; } };
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const when = (t) => new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+const clock = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const secs = (d) => { const m = /^(\d+)([sm])$/.exec(d || ''); return m ? +m[1] * (m[2] === 'm' ? 60 : 1) : 30; };
+const mmss = (s) => s >= 60 ? `${Math.floor(s / 60)} min ${Math.round(s % 60)}s` : `${Math.round(s)}s`;
+
+let state = null;
+let raceEp = 'mixed';
+let view = 'chart';
+let viewing = null; // a history run being shown instead of the latest results
+const pickedApps = new Set(Object.keys(NAMES));
+const pickedEps = new Set(Object.keys(EP));
+
+// ---------- key + name (kept in this browser) ----------
+const hashKey = new URLSearchParams(location.hash.slice(1)).get('key');
+if (hashKey) { localStorage.setItem('key', hashKey); history.replaceState(null, '', location.pathname); }
+let key = localStorage.getItem('key') || '';
+// Every browser gets its own name from the server (Nagorik-01, Nagorik-02, …); it can be edited.
+$('by').value = localStorage.getItem('by') || '';
+$('by').oninput = () => localStorage.setItem('by', $('by').value);
+if (!$('by').value) {
+  fetch('/whoami', { method: 'POST' }).then((r) => r.json()).then(({ name }) => {
+    if (!$('by').value) { $('by').value = name; localStorage.setItem('by', name); }
+  });
+}
+const headers = () => ({ 'Content-Type': 'application/json', 'X-Dashboard-Key': key });
+
+async function checkKey() {
+  if (!key) return showKeyBox(true);
+  const r = await fetch('/auth', { method: 'POST', headers: headers(), body: '{}' });
+  if (r.ok) showKeyBox(false);
+  else { if (r.status === 401) { key = ''; localStorage.removeItem('key'); } showKeyBox(true, (await r.json()).error); }
+}
+function showKeyBox(show, error = '') {
+  $('keyBox').hidden = !show;
+  $('msg').className = error ? 'err' : 'ok';
+  $('msg').textContent = error || (show ? '' : 'Unlocked — you can start runs.');
+  render();
+}
+$('keyBtn').onclick = () => { key = $('key').value.trim(); localStorage.setItem('key', key); checkKey(); };
+$('key').onkeydown = (e) => e.key === 'Enter' && $('keyBtn').click();
+checkKey();
+
+// ---------- theme ----------
+function setTheme(t) {
+  if (t === 'auto') document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.setAttribute('data-theme', t);
+  document.querySelectorAll('[data-theme-btn]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.themeBtn === t));
+  localStorage.setItem('theme', t);
+  render();
+}
+document.querySelectorAll('[data-theme-btn]').forEach((b) => b.onclick = () => setTheme(b.dataset.themeBtn));
+
+// ---------- tooltip ----------
+const tip = $('tip');
+function showTip(ev, html) {
+  tip.innerHTML = html;
+  tip.style.display = 'block';
+  const r = tip.getBoundingClientRect();
+  let x = ev.clientX + 14, y = ev.clientY + 14;
+  if (x + r.width > innerWidth - 8) x = ev.clientX - r.width - 14;
+  if (y + r.height > innerHeight - 8) y = ev.clientY - r.height - 14;
+  tip.style.left = x + 'px';
+  tip.style.top = y + 'px';
+}
+const hideTip = () => (tip.style.display = 'none');
+const tipRow = (c, label, value) => `<div class="r"><span>${c ? `<i class="sw" style="background:${c}"></i>` : ''}${esc(label)}</span><b class="num">${value}</b></div>`;
+
+// ---------- scales ----------
+function niceMax(v) {
+  if (!(v > 0)) return 1;
+  const p = Math.pow(10, Math.floor(Math.log10(v)));
+  for (const m of [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]) if (m * p >= v) return m * p;
+  return 10 * p;
+}
+const short = (v) => v >= 1e6 ? fmt(v / 1e6, v % 1e6 ? 1 : 0) + 'M' : v >= 1e3 ? fmt(v / 1e3, v % 1e3 ? 1 : 0) + 'k' : fmt(v, v < 10 && v % 1 ? 1 : 0);
+
+// ---------- line chart (one y-axis, 2px lines, crosshair hover) ----------
+function lineChart(el, series, { height = 220, unit = '', yMax: fixedMax, minX = 30, xLabel = 's' } = {}) {
+  const W = el.clientWidth || 600, H = height, L = 44, R = 96, T = 8, B = 22;
+  const iw = W - L - R, ih = H - T - B;
+  if (!series.some((s) => s.points.length)) { el.innerHTML = `<div class="empty" style="height:${H}px;display:flex;align-items:center;justify-content:center">Waiting for data…</div>`; el.onmousemove = null; return; }
+  const n = Math.max(minX, ...series.map((s) => s.points.length));
+  const yMax = fixedMax ?? niceMax(Math.max(...series.flatMap((s) => s.points.map((p) => p ?? 0))) * 1.05);
+  const x = (i) => L + (n <= 1 ? 0 : (i / (n - 1)) * iw);
+  const y = (v) => T + ih - (v / yMax) * ih;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img">`;
+  for (let k = 0; k <= 4; k++) {
+    const v = (yMax / 4) * k, yy = y(v);
+    svg += `<line x1="${L}" x2="${L + iw}" y1="${yy}" y2="${yy}" stroke="var(--grid)" />`;
+    svg += `<text x="${L - 8}" y="${yy + 4}" text-anchor="end" class="num">${short(v)}${unit}</text>`;
+  }
+  svg += `<line x1="${L}" x2="${L + iw}" y1="${T + ih}" y2="${T + ih}" stroke="var(--axis)" />`;
+  const step = Math.max(1, Math.ceil(n / 6 / 5) * 5);
+  for (let i = 0; i < n; i += step) svg += `<text x="${x(i)}" y="${H - 4}" text-anchor="middle" class="num">${i}${xLabel}</text>`;
+  const ends = [];
+  for (const s of series) {
+    const pts = s.points.map((v, i) => v == null ? null : [x(i), y(v)]).filter(Boolean);
+    if (!pts.length) continue;
+    svg += `<polyline fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${pts.map((p) => p.join(',')).join(' ')}" />`;
+    const last = pts[pts.length - 1];
+    svg += `<circle cx="${last[0]}" cy="${last[1]}" r="4" fill="${s.color}" stroke="var(--surface-1)" stroke-width="2" />`;
+    if (series.length > 1) ends.push({ y: last[1], name: s.name });
+  }
+  ends.sort((a, b) => a.y - b.y);
+  for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 14) ends[i].y = ends[i - 1].y + 14;
+  for (const e of ends) svg += `<text x="${L + iw + 10}" y="${e.y + 4}" class="lbl">${esc(e.name)}</text>`;
+  svg += `<g class="hover"></g><rect x="${L}" y="${T}" width="${iw}" height="${ih}" fill="transparent" /></svg>`;
+  const legend = series.length > 1 ? `<div class="legend">${series.map((s) => `<span><i class="sw" style="background:${s.color}"></i>${esc(s.name)}</span>`).join('')}</div>` : '';
+  el.innerHTML = legend + svg;
+  const svgEl = el.querySelector('svg'), g = el.querySelector('.hover');
+  el.onmousemove = (ev) => {
+    const r = svgEl.getBoundingClientRect();
+    const px = ((ev.clientX - r.left) / r.width) * W;
+    if (px < L || px > L + iw) { g.innerHTML = ''; return hideTip(); }
+    const i = Math.round(((px - L) / iw) * (n - 1));
+    const rows = series.filter((s) => s.points[i] != null);
+    if (!rows.length) { g.innerHTML = ''; return hideTip(); }
+    g.innerHTML = `<line x1="${x(i)}" x2="${x(i)}" y1="${T}" y2="${T + ih}" stroke="var(--axis)" />` +
+      rows.map((s) => `<circle cx="${x(i)}" cy="${y(s.points[i])}" r="4" fill="${s.color}" stroke="var(--surface-1)" stroke-width="2" />`).join('');
+    showTip(ev, `<div class="t">${i}${xLabel}</div>` + rows.sort((a, b) => b.points[i] - a.points[i]).map((s) => tipRow(s.color, s.name, fmt(s.points[i]) + unit)).join(''));
+  };
+  el.onmouseleave = () => { g.innerHTML = ''; hideTip(); };
+}
+
+// ---------- horizontal bars (4px rounded data end, gaps, direct labels) ----------
+function barChart(el, rows) {
+  const W = el.clientWidth || 420, bh = 22, gap = 8, L = 96, R = 130;
+  const H = rows.length * (bh + gap);
+  const max = niceMax(Math.max(...rows.map((r) => r.value)));
+  const iw = W - L - R;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img">`;
+  rows.forEach((r, k) => {
+    const y0 = k * (bh + gap), w = Math.max(2, (r.value / max) * iw), rr = Math.min(4, w / 2);
+    svg += `<g data-k="${k}"><rect x="0" y="${y0 - gap / 2}" width="${W}" height="${bh + gap}" fill="transparent" />`;
+    svg += `<text x="${L - 10}" y="${y0 + bh / 2 + 4}" text-anchor="end" class="lbl">${esc(r.name)}</text>`;
+    svg += `<path d="M${L},${y0} h${w - rr} a${rr},${rr} 0 0 1 ${rr},${rr} v${bh - 2 * rr} a${rr},${rr} 0 0 1 -${rr},${rr} h-${w - rr} z" fill="${r.color}" />`;
+    svg += `<text x="${L + w + 8}" y="${y0 + bh / 2 + 4}" class="val num">${r.label}</text></g>`;
+  });
+  el.innerHTML = svg + '</svg>';
+  el.querySelectorAll('g[data-k]').forEach((g) => {
+    const r = rows[g.dataset.k];
+    g.onmousemove = (ev) => showTip(ev, `<div class="t">${esc(r.name)}</div>` + r.tip);
+    g.onmouseleave = hideTip;
+  });
+}
+
+// ---------- controls ----------
+function buildControls() {
+  $('appPick').innerHTML = '<legend>Frameworks (run one by one, in this order)</legend>' + Object.entries(NAMES).map(([k, v]) =>
+    `<label class="chip"><input type="checkbox" data-app="${k}" ${pickedApps.has(k) ? 'checked' : ''}><i class="sw" style="background:${color(k)}"></i>${v}</label>`).join('');
+  $('epPick').innerHTML = '<legend>Endpoints</legend>' + Object.keys(EP).map((k) =>
+    `<label class="chip"><input type="checkbox" data-ep="${k}" ${pickedEps.has(k) ? 'checked' : ''}>${k}</label>`).join('');
+  document.querySelectorAll('[data-app]').forEach((c) => c.onchange = () => { c.checked ? pickedApps.add(c.dataset.app) : pickedApps.delete(c.dataset.app); render(); });
+  document.querySelectorAll('[data-ep]').forEach((c) => c.onchange = () => { c.checked ? pickedEps.add(c.dataset.ep) : pickedEps.delete(c.dataset.ep); render(); });
+  $('raceTabs').innerHTML = Object.keys(EP).map((k) => `<button data-race="${k}" aria-pressed="${k === raceEp}">${k}</button>`).join('');
+  document.querySelectorAll('[data-race]').forEach((b) => b.onclick = () => { raceEp = b.dataset.race; buildControls(); render(); });
+}
+buildControls();
+['vus', 'duration', 'warmup'].forEach((id) => $(id).oninput = () => render());
+
+// Rough length of a run: per framework ~20 s to start + smoke test, per endpoint warm-up + run + ~6 s overhead.
+function estimate(apps, eps, warmup, duration) {
+  return apps * (20 + eps * (secs(warmup) + secs(duration) + 6));
+}
+
+$('startBtn').onclick = async () => {
+  $('msg').textContent = '';
+  const res = await fetch('/start', { method: 'POST', headers: headers(), body: JSON.stringify({
+    by: $('by').value.trim(),
+    apps: Object.keys(NAMES).filter((a) => pickedApps.has(a)),
+    endpoints: Object.keys(EP).filter((e) => pickedEps.has(e)),
+    vus: $('vus').value, duration: $('duration').value.trim(), warmup: $('warmup').value.trim(), fresh: $('fresh').checked,
+  }) });
+  const j = await res.json();
+  if (res.status === 401) { key = ''; localStorage.removeItem('key'); showKeyBox(true, j.error); return; }
+  $('msg').className = j.error ? 'err' : 'ok';
+  $('msg').textContent = j.error || 'Started.';
+  viewing = null;
+};
+$('stopBtn').onclick = async () => {
+  if (!confirm(`Stop ${state?.status?.by || 'this'} run for everyone?`)) return;
+  await fetch('/stop', { method: 'POST', headers: headers(), body: JSON.stringify({ by: $('by').value.trim() }) });
+};
+$('viewChart').onclick = () => { view = 'chart'; render(); };
+$('viewTable').onclick = () => { view = 'table'; render(); };
+
+async function openHistory(id) {
+  const r = await fetch('/history/' + encodeURIComponent(id));
+  if (!r.ok) return;
+  viewing = await r.json();
+  render();
+  $('histBanner').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+window.openHistory = openHistory;
+window.closeHistory = () => { viewing = null; render(); };
+
+// ---------- what the results/race sections show ----------
+function shown() {
+  if (viewing) return { results: viewing.results, series: viewing.series, by: viewing.by, at: viewing.started, opts: viewing.opts, machine: viewing.machine, label: `${viewing.by} · ${when(viewing.started)}` };
+  const st = state.status;
+  const last = state.history[0];
+  return {
+    results: state.results, series: state.series,
+    by: st.by || last?.by, at: (st.started ?? st.since) * 1000 || last?.started,
+    opts: st.apps ? st : last?.opts, machine: state.machine, label: 'latest',
+  };
+}
+const resultOf = (data, app, ep) => data.results.find((r) => r.app === app && r.endpoint === ep && r.rps != null);
+
+// ---------- render ----------
+function render() {
+  if (!state) return;
+  const { status, live } = state;
+  const active = ACTIVE.includes(status.phase);
+  const unlocked = !$('keyBox').hidden ? false : !!key;
+
+  $('viewers').textContent = state.viewers > 1 ? `${state.viewers} watching` : '';
+  const pill = $('pill');
+  pill.className = 'pill' + (active ? ' on' : ['failed', 'stopped'].includes(status.phase) ? ' bad' : '');
+  $('pillText').textContent = {
+    idle: 'Idle', building: 'Building images…', starting: `Starting ${NAMES[status.app] || ''}…`, warmup: 'Warming up', run: 'Measuring',
+    done: 'Finished', failed: 'Failed — see log', stopped: 'Stopped',
+  }[status.phase] || status.phase;
+
+  // the lock: one run at a time, everyone else watches
+  const apps = status.apps?.length ? status.apps : Object.keys(NAMES);
+  const eps = status.endpoints?.length ? status.endpoints : Object.keys(EP);
+  const total = estimate(apps.length, eps.length, status.warmup, status.duration);
+  const elapsedAll = Math.max(0, Date.now() / 1000 - (status.started ?? status.since));
+  const left = Math.max(0, total - elapsedAll);
+  $('lockBanner').hidden = !active;
+  if (active) {
+    $('lockBanner').innerHTML = `<span>🔒</span><span><b>${esc(status.by || 'Someone')}</b> is running a benchmark — started ${clock((status.started ?? status.since) * 1000)}, about <b>${mmss(left)}</b> left. Everyone can watch it live; Start unlocks when it finishes.</span>`;
+  }
+  ['appPick', 'epPick', 'loadPick'].forEach((id) => ($(id).disabled = active));
+  $('startBtn').disabled = active || !unlocked;
+  $('startBtn').textContent = active ? 'Running…' : 'Start';
+  $('stopBtn').disabled = !active || !unlocked;
+  const mine = estimate(pickedApps.size, pickedEps.size, $('warmup').value, $('duration').value);
+  $('eta').textContent = active ? '' : `This run will take about ${mmss(mine)}.${unlocked ? '' : ' Watching is open to everyone; starting a run needs the access key.'}`;
+
+  // progress grid
+  const pipe = $('pipe');
+  pipe.style.gridTemplateColumns = `150px repeat(${eps.length}, 1fr)`;
+  let html = '<div></div>' + eps.map((e) => `<div class="hdr">${e}</div>`).join('');
+  const order = apps.indexOf(status.app);
+  for (const [ai, a] of apps.entries()) {
+    html += `<div class="name"><i class="sw" style="background:${color(a)}"></i>${NAMES[a]}</div>`;
+    for (const [ei, e] of eps.entries()) {
+      const isNow = status.app === a && status.endpoint === e;
+      const r = resultOf(state, a, e);
+      const later = active && (ai > order || (ai === order && ei >= eps.indexOf(status.endpoint)));
+      if (isNow && status.phase === 'run') html += `<div class="cell run num">${live ? fmt(live.rps) + '/s' : 'measuring'}</div>`;
+      else if (isNow && status.phase === 'warmup') html += `<div class="cell warm">warming up</div>`;
+      else if (status.app === a && status.phase === 'starting' && ei === 0) html += `<div class="cell warm">starting…</div>`;
+      else if (r && !later) html += `<div class="cell done num">${fmt(r.rps)}/s</div>`;
+      else html += `<div class="cell">waiting</div>`;
+    }
+  }
+  pipe.innerHTML = html;
+
+  // now running
+  if (active && status.app) {
+    $('who').innerHTML = `<i class="sw" style="background:${color(status.app)}"></i>${NAMES[status.app]} <span class="muted" style="font-weight:500;font-size:16px">${status.endpoint ? '· ' + EP[status.endpoint] : ''}</span>`;
+    const phaseLen = secs(status.phase === 'warmup' ? status.warmup : status.duration);
+    const elapsed = Math.max(0, Date.now() / 1000 - status.since);
+    $('whoSub').textContent = status.phase === 'warmup' ? `warm-up, not recorded · ${Math.ceil(Math.max(0, phaseLen - elapsed))}s left`
+      : status.phase === 'run' ? `${status.vus} virtual users · ${Math.ceil(Math.max(0, phaseLen - elapsed))}s left` : status.phase === 'starting' ? 'waiting for /up and smoke-testing every endpoint' : '';
+    $('prog').style.width = ['warmup', 'run'].includes(status.phase) ? Math.min(100, (elapsed / phaseLen) * 100) + '%' : '0%';
+  } else if (active) {
+    $('who').innerHTML = '<span>Building Docker images…</span>'; $('whoSub').textContent = 'first build can take a few minutes'; $('prog').style.width = '0%';
+  } else {
+    $('who').innerHTML = status.phase === 'done' ? '<span>Last run finished</span>' : '<span class="muted" style="font-weight:500">Idle — nothing running</span>';
+    $('whoSub').textContent = status.by ? `by ${status.by}` : ''; $('prog').style.width = '0%';
+  }
+  $('tRps').innerHTML = live ? fmt(live.rps) : '—';
+  $('tP50').innerHTML = live ? `${ms(live.p50)}<small>ms</small>` : '—';
+  $('tP95').innerHTML = live ? `${ms(live.p95)}<small>ms</small>` : '—';
+  $('tErr').innerHTML = live ? `${fmt(live.err * 100, 2)}<small>%</small>` : '—';
+  $('tCpu').innerHTML = live?.cpu != null ? `${fmt(live.cpu)}<small>%</small>` : '—';
+  $('tMem').innerHTML = live?.mem != null ? `${fmt(live.mem, 1)}<small>MiB</small>` : '—';
+  const k6max = (status.k6_cores || 7) * 100;
+  $('k6note').textContent = live?.k6Cpu != null ? `Load generator (k6) CPU: ${fmt(live.k6Cpu)}% of ${k6max}% — ${live.k6Cpu > k6max * 0.85 ? 'near its limit; numbers may be capped by k6' : 'not the bottleneck'}.` : '';
+
+  const liveKey = status.phase === 'run' ? `${status.app}/${status.endpoint}` : Object.keys(state.series).at(-1);
+  const pts = liveKey ? state.series[liveKey] || [] : [];
+  const lapp = liveKey?.split('/')[0];
+  const minX = secs(status.duration);
+  lineChart($('liveRps'), [{ name: NAMES[lapp] || '', color: color(lapp), points: pts.map((p) => p.rps) }], { minX });
+  lineChart($('liveCpu'), [
+    { name: NAMES[lapp] || 'App', color: color(lapp), points: pts.map((p) => p.cpu) },
+    { name: 'Postgres', color: 'var(--s-db)', points: pts.map((p) => p.dbCpu) },
+  ], { minX, unit: '%', yMax: Math.max(100, niceMax(Math.max(0, ...pts.map((p) => Math.max(p.cpu ?? 0, p.dbCpu ?? 0))))) });
+
+  // history banner
+  const data = shown();
+  $('histBanner').hidden = !viewing;
+  if (viewing) $('histBanner').innerHTML = `<span>🕘</span><span>Showing a past run by <b>${esc(viewing.by)}</b> from <b>${when(viewing.started)}</b> (${esc(viewing.phase)}). The live run above is unaffected.</span><span class="spacer"></span><button class="small" onclick="closeHistory()">Back to latest</button>`;
+
+  // race
+  const race = Object.keys(NAMES).filter((a) => data.series?.[`${a}/${raceEp}`]?.length)
+    .map((a) => ({ name: NAMES[a], color: color(a), points: data.series[`${a}/${raceEp}`].map((p) => p.rps) }));
+  if (race.length) lineChart($('race'), race, { minX: secs(data.opts?.duration), height: 260 });
+  else $('race').innerHTML = `<div class="empty">The race fills in as each framework runs <b>${raceEp}</b>. Each line is one framework's req/s, second by second.</div>`;
+
+  // results
+  $('resultsTitle').textContent = viewing ? `Results — ${viewing.by}, ${when(viewing.started)}` : 'Results — requests per second (higher is better)';
+  $('viewChart').setAttribute('aria-pressed', view === 'chart');
+  $('viewTable').setAttribute('aria-pressed', view === 'table');
+  $('bars').hidden = view !== 'chart';
+  $('table').hidden = view !== 'table';
+  const allApps = Object.keys(NAMES);
+  const hasResults = data.results.some((r) => r.rps != null);
+  $('pngBtn').disabled = !hasResults;
+  // Full screenshot: offered once a run has finished (or when looking at a past run).
+  $('shotBtn').hidden = !hasResults || (active && !viewing);
+  if (!hasResults) {
+    $('bars').innerHTML = $('table').innerHTML = '<div class="empty">No results yet.</div>';
+  } else if (view === 'chart') {
+    $('bars').innerHTML = Object.keys(EP).map((e) => `<div><h3>${e} <code>${esc(EP[e].split(' — ')[1] || '')}</code></h3><div class="chart" id="bar-${e}"></div></div>`).join('');
+    for (const e of Object.keys(EP)) {
+      const rows = barRows(data, e);
+      if (rows.length) barChart($('bar-' + e), rows); else $('bar-' + e).innerHTML = '<div class="empty">—</div>';
+    }
+  } else {
+    let t = `<table><thead><tr><th>Endpoint</th>${allApps.map((a) => `<th><i class="sw" style="background:${color(a)}"></i> ${NAMES[a]}</th>`).join('')}</tr></thead><tbody>`;
+    for (const e of Object.keys(EP)) {
+      t += `<tr><td>${e}</td>` + allApps.map((a) => { const r = resultOf(data, a, e); return `<td class="num">${r ? `${fmt(r.rps)} req/s<br><span class="muted">p50 ${ms(r.latency_ms.p50)} · p99 ${ms(r.latency_ms.p99)} ms</span>` : '—'}</td>`; }).join('') + '</tr>';
+    }
+    t += `<tr><td>Memory after load</td>${allApps.map((a) => `<td class="num">${esc(memOf(data, a))}</td>`).join('')}</tr>`;
+    t += `<tr><td>Image size</td>${allApps.map((a) => `<td class="num">${imgOf(data, a)}</td>`).join('')}</tr></tbody></table>`;
+    $('table').innerHTML = t;
+  }
+
+  // history list
+  if (!state.history.length) setHTML('history', '<div class="empty">Finished runs appear here — the last 10 are kept.</div>');
+  else setHTML('history', `<table><thead><tr><th>When</th><th>By</th><th>Frameworks</th><th>Endpoints</th><th>Load</th><th>Status</th><th></th></tr></thead><tbody>` +
+    state.history.map((h) => `<tr class="${viewing?.id === h.id ? 'sel' : ''}"><td>${when(h.started)}</td><td>${esc(h.by)}</td>
+      <td>${(h.opts.apps || []).map((a) => `<i class="sw" style="background:${color(a)}" title="${NAMES[a]}"></i>`).join(' ')}</td>
+      <td>${esc((h.opts.endpoints || []).join(', '))}</td><td class="num">${h.opts.vus} VUs · ${esc(h.opts.duration)}</td>
+      <td>${h.phase === 'done' ? 'finished' : esc(h.phase)}</td>
+      <td>${viewing?.id === h.id ? '<button class="small" onclick="closeHistory()">Close</button>' : `<button class="small" onclick="openHistory('${esc(h.id)}')">View</button>`}</td></tr>`).join('') + '</tbody></table>');
+
+  // stack
+  const m = data.machine || state.machine;
+  setHTML('stack', Object.entries(state.stack).map(([a, rows]) => `<div class="s"><h3><i class="sw" style="background:${color(a)}"></i>${NAMES[a]}</h3><dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl></div>`).join(''));
+  setHTML('method', [
+    m ? `Test machine: ${m.cpus} CPUs, ${m.memGiB} GiB for Docker · ${esc(m.os)} (${esc(m.arch)}) · Docker ${esc(m.docker)}` : null,
+    'Each framework runs alone, pinned to its own CPU core with 1 GiB RAM. Postgres 17 and the k6 load generator get separate cores.',
+    'Same data everywhere: 10 authors, 200 chirps, 50 per page — copied from Laravel\'s own 2026 benchmark.',
+    'Per endpoint: warm-up (not recorded), then a closed-loop k6 run with N virtual users. Req/s = completed requests ÷ duration.',
+    'Laravel Rust and Laravel Go are 0.x betas. Laptop and shared-VM numbers are noisy: treat gaps under ~10% as a tie.',
+  ].filter(Boolean).map((t) => `<li>${t}</li>`).join(''));
+
+  const logEl = $('log');
+  const atBottom = logEl.scrollTop + logEl.clientHeight >= logEl.scrollHeight - 4;
+  logEl.textContent = state.log.join('\n') || 'No output yet.';
+  if (atBottom) logEl.scrollTop = logEl.scrollHeight;
+}
+
+function barRows(data, e, colors) {
+  const base = resultOf(data, 'laravel-php', e)?.rps;
+  return Object.keys(NAMES).map((a) => ({ a, r: resultOf(data, a, e) })).filter((x) => x.r).map(({ a, r }) => ({
+    app: a, name: NAMES[a], color: colors ? colors[a] : color(a), value: r.rps, r,
+    label: `${fmt(r.rps)}${base && a !== 'laravel-php' ? ` · ${fmt(r.rps / base, 1)}x` : ''}`,
+    tip: tipRow(color(a), 'req/s', fmt(r.rps)) + tipRow('', 'p50', ms(r.latency_ms.p50) + ' ms') + tipRow('', 'p99', ms(r.latency_ms.p99) + ' ms') + tipRow('', 'errors', fmt(r.error_rate * 100, 2) + '%') + tipRow('', 'requests', fmt(r.requests)),
+  }));
+}
+const memOf = (data, a) => data.results.find((r) => r.app === a && r.mem)?.mem?.split(' / ')[0] ?? '—';
+const imgOf = (data, a) => { const r = data.results.find((r) => r.app === a && r.image_bytes); return r ? fmt(r.image_bytes / 1e6) + ' MB' : '—'; };
+
+// ---------- PNG export: a self-contained results card ----------
+$('pngBtn').onclick = () => {
+  const data = shown();
+  const cs = getComputedStyle(document.querySelector('.viz-root'));
+  const v = (n) => cs.getPropertyValue(n).trim();
+  const C = { bg: v('--surface-1'), text: v('--text-primary'), muted: v('--text-secondary'), grid: v('--border') };
+  const colors = Object.fromEntries(Object.keys(NAMES).map((a) => [a, v(`--s-${a}`)]));
+  const eps = Object.keys(EP).filter((e) => barRows(data, e).length);
+  const W = 1200, pad = 48, colW = (W - pad * 2 - 40) / 2, L = 110, R = 190, bh = 24, gap = 8;
+  const block = (n) => 34 + n * (bh + gap) + 18;
+  const rowsPer = eps.map((e) => barRows(data, e, colors));
+  const blockH = Math.max(...rowsPer.map((r) => block(r.length)));
+  const lines = Math.ceil(eps.length / 2);
+  const H = 150 + lines * blockH + 120;
+  const font = 'ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif';
+  const o = data.opts || {};
+  const m = data.machine;
+  const ran = Object.keys(NAMES).filter((a) => data.results.some((r) => r.app === a && r.rps != null));
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="${font}">`;
+  s += `<rect width="${W}" height="${H}" fill="${C.bg}"/>`;
+  s += `<text x="${pad}" y="${pad + 12}" font-size="28" font-weight="700" fill="${C.text}">${esc(ran.map((a) => NAMES[a]).join(' vs '))}</text>`;
+  s += `<text x="${pad}" y="${pad + 44}" font-size="15" fill="${C.muted}">Requests per second (higher is better) · ${esc(o.vus ?? '')} virtual users, ${esc(o.duration ?? '')} per endpoint · 1 CPU core per app · Postgres 17</text>`;
+  s += `<text x="${pad}" y="${pad + 68}" font-size="15" fill="${C.muted}">Run by ${esc(data.by || '—')} · ${data.at ? esc(when(data.at)) : ''}${m ? ` · ${m.cpus} CPUs, ${esc(m.os)}` : ''}</text>`;
+  s += `<line x1="${pad}" x2="${W - pad}" y1="${pad + 88}" y2="${pad + 88}" stroke="${C.grid}"/>`;
+  eps.forEach((e, i) => {
+    const x0 = pad + (i % 2) * (colW + 40), y0 = 150 + Math.floor(i / 2) * blockH;
+    const rows = rowsPer[i];
+    const max = niceMax(Math.max(...rows.map((r) => r.value)));
+    const iw = colW - L - R;
+    s += `<text x="${x0}" y="${y0 + 14}" font-size="16" font-weight="700" fill="${C.text}">${e}</text>`;
+    s += `<text x="${x0 + 12 + e.length * 9.5}" y="${y0 + 14}" font-size="13" fill="${C.muted}">${esc(EP[e].split(' — ')[1] || '')}</text>`;
+    rows.forEach((r, k) => {
+      const y = y0 + 30 + k * (bh + gap), w = Math.max(2, (r.value / max) * iw), rr = Math.min(4, w / 2);
+      s += `<text x="${x0 + L - 10}" y="${y + bh / 2 + 5}" text-anchor="end" font-size="14" font-weight="600" fill="${C.text}">${r.name}</text>`;
+      s += `<path d="M${x0 + L},${y} h${w - rr} a${rr},${rr} 0 0 1 ${rr},${rr} v${bh - 2 * rr} a${rr},${rr} 0 0 1 -${rr},${rr} h-${w - rr} z" fill="${r.color}"/>`;
+      s += `<text x="${x0 + L + w + 8}" y="${y + bh / 2 + 5}" font-size="14" fill="${C.text}">${r.label} <tspan fill="${C.muted}" font-size="12">p99 ${ms(r.r.latency_ms.p99)} ms</tspan></text>`;
+    });
+  });
+  const fy = H - 82;
+  s += `<line x1="${pad}" x2="${W - pad}" y1="${fy}" y2="${fy}" stroke="${C.grid}"/>`;
+  s += `<text x="${pad}" y="${fy + 28}" font-size="14" fill="${C.muted}">Memory after load: ${ran.map((a) => `${NAMES[a]} ${esc(memOf(data, a))}`).join(' · ')}</text>`;
+  s += `<text x="${pad}" y="${fy + 52}" font-size="13" fill="${C.muted}">${ran.includes('laravel-php') ? 'Nx = multiple of Laravel PHP. ' : ''}Laravel Rust and Laravel Go are 0.x betas. p99 = 99% of requests were faster than this.</text>`;
+  s += '</svg>';
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas');
+    c.width = W * 2; c.height = H * 2;
+    const ctx = c.getContext('2d');
+    ctx.scale(2, 2);
+    ctx.drawImage(img, 0, 0);
+    c.toBlob((blob) => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `benchmark-${new Date(data.at || Date.now()).toISOString().slice(0, 16).replace(/[:T]/g, '-')}.png`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }, 'image/png');
+  };
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s);
+};
+
+// ---------- full screenshot: the whole report page as one PNG ----------
+// Clones the page, drops the controls and log, freezes the theme colors inline,
+// and draws it through an SVG <foreignObject> onto a canvas. No libraries.
+const THEME_VARS = ['--bg', '--surface-1', '--border', '--grid', '--axis', '--text-primary', '--text-secondary', '--accent', '--good', '--warning', '--critical', '--banner',
+  '--s-laravel-php', '--s-laravel-rust', '--s-laravel-go', '--s-nestjs', '--s-db'];
+
+$('shotBtn').onclick = async () => {
+  const btn = $('shotBtn');
+  btn.disabled = true;
+  btn.textContent = 'Capturing…';
+  try {
+    const data = shown();
+    const o = data.opts || {};
+    const m = data.machine;
+    // A line under the title saying exactly which run this is.
+    const parts = [
+      data.by && `Run by <b>${esc(data.by)}</b>`,
+      data.at && esc(when(data.at)),
+      o.vus && `${esc(o.vus)} virtual users, ${esc(o.duration)} per endpoint, ${esc(o.warmup)} warm-up`,
+      m && `${m.cpus} CPUs, ${m.memGiB} GiB, ${esc(m.os)}`,
+      `captured ${esc(when(Date.now()))}`,
+    ].filter(Boolean);
+    $('shotInfo').innerHTML = `<div class="banner" style="background:var(--surface-1)"><span>📋</span><span>${parts.join(' · ')}</span></div>`;
+    $('shotInfo').hidden = false;
+
+    const root = document.querySelector('.viz-root');
+    const W = root.clientWidth;
+    const cs = getComputedStyle(root);
+    const clone = root.cloneNode(true);
+    clone.querySelectorAll('[data-noshot], #lockBanner, #pill, #viewers').forEach((el) => el.remove());
+    // Leave out sections with nothing to show.
+    if (!ACTIVE.includes(state.status.phase)) clone.querySelector('#nowCard')?.remove();
+    if (clone.querySelector('#race .empty')) clone.querySelector('#raceCard')?.remove();
+    if (!state.history.length) clone.querySelector('#historyCard')?.remove();
+    for (const v of THEME_VARS) clone.style.setProperty(v, cs.getPropertyValue(v));
+    clone.style.width = W + 'px';
+    clone.style.minHeight = '0';
+
+    // Measure the clone's height off-screen.
+    const probe = document.createElement('div');
+    probe.style.cssText = `position:absolute;left:-99999px;top:0;width:${W}px`;
+    probe.appendChild(clone);
+    document.body.appendChild(probe);
+    const H = Math.ceil(clone.scrollHeight);
+    probe.remove();
+    $('shotInfo').hidden = true;
+
+    const css = document.querySelector('style').textContent;
+    const html = new XMLSerializer().serializeToString(clone);
+    const font = getComputedStyle(document.body).font;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><foreignObject width="100%" height="100%">` +
+      `<div xmlns="http://www.w3.org/1999/xhtml" class="shot"><style>.shot{font:${font}}${css.replace(/@keyframes[^}]+}\s*}/g, '')}</style>${html}</div></foreignObject></svg>`;
+
+    const img = new Image();
+    await new Promise((ok, fail) => { img.onload = ok; img.onerror = fail; img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
+    const scale = Math.min(2, 16000 / H); // browsers cap canvas size
+    const c = document.createElement('canvas');
+    c.width = Math.round(W * scale);
+    c.height = Math.round(H * scale);
+    const ctx = c.getContext('2d');
+    ctx.scale(scale, scale);
+    ctx.drawImage(img, 0, 0);
+    const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
+    if (!blob) throw new Error('canvas blocked');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `benchmark-full-${new Date(data.at || Date.now()).toISOString().slice(0, 16).replace(/[:T]/g, '-')}.png`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  } catch (e) {
+    // Some browsers (older Safari) refuse to export this kind of image.
+    alert('This browser could not capture the full page. Use Chrome or Firefox, or the "Results PNG" button.');
+  } finally {
+    $('shotInfo').hidden = true;
+    btn.disabled = false;
+    btn.textContent = '📸 Full screenshot';
+  }
+};
+
+// ---------- live stream ----------
+function connect() {
+  const es = new EventSource('/events');
+  es.onmessage = (ev) => { state = JSON.parse(ev.data); render(); };
+  es.onerror = () => { $('pillText').textContent = 'Reconnecting…'; $('pill').className = 'pill bad'; };
+}
+setTheme(localStorage.getItem('theme') || 'auto');
+connect();
+addEventListener('resize', render);
+</script>
+</body>
+</html>

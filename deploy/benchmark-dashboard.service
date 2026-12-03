@@ -1,0 +1,28 @@
+# systemd unit for the live benchmark dashboard.
+#
+#   sudo cp deploy/benchmark-dashboard.service /etc/systemd/system/
+#   sudo systemctl edit benchmark-dashboard      # set User, WorkingDirectory paths and DASHBOARD_KEY
+#   sudo systemctl enable --now benchmark-dashboard
+#
+# The user must be in the `docker` group (the dashboard runs docker compose).
+[Unit]
+Description=Framework benchmark dashboard
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=simple
+User=bench
+WorkingDirectory=/opt/laravel-bench
+Environment=DASHBOARD_HOST=127.0.0.1
+Environment=DASHBOARD_PORT=9999
+# Change this. Anyone with the key can start and stop runs.
+Environment=DASHBOARD_KEY=change-me-to-a-long-random-string
+ExecStart=/usr/bin/node dashboard/server.mjs
+Restart=on-failure
+RestartSec=3
+# A benchmark is a child of this service; stopping the service stops the run too.
+KillMode=control-group
+
+[Install]
+WantedBy=multi-user.target

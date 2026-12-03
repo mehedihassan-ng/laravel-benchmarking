@@ -1,0 +1,79 @@
+# Benchmark stack. Every app gets the same budget (1 vCPU, 1 GiB) and talks to
+# the same Postgres. bench.sh starts ONE app at a time so they never compete.
+name: laravel-bench
+
+x-app: &app
+  depends_on:
+    postgres:
+      condition: service_healthy
+  # Pinned to its own core(s) so the load generator and DB can't steal time.
+  cpuset: "${APP_CPUSET:-0}"
+  cpus: "${APP_CPUS:-1}"
+  mem_limit: "${APP_MEM:-1g}"
+  restart: "no"
+  ulimits:
+    nofile: 65536
+
+x-db-env: &db-env
+  DATABASE_URL: postgres://postgres:postgres@postgres:5432/bench
+  DB_MAX_CONNECTIONS: "20"
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: bench
+    command: ["postgres", "-c", "max_connections=200", "-c", "shared_buffers=256MB"]
+    cpuset: "${DB_CPUSET:-1,2}"
+    mem_limit: 1g
+    volumes:
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d bench"]
+      interval: 2s
+      retries: 30
+
+  laravel-php:
+    <<: *app
+    build: ./laravel-php
+    ports: ["127.0.0.1:8001:8000"]  # host only
+    environment:
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_DATABASE: bench
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      OCTANE_WORKERS: "${OCTANE_WORKERS:-4}"
+
+  laravel-rust:
+    <<: *app
+    build: ./laravel-rust
+    ports: ["127.0.0.1:8002:8000"]  # host only
+    environment:
+      <<: *db-env
+      APP_KEY: ${BENCH_APP_KEY:?Run ./bench.sh or ./dashboard.sh once — it creates .env with BENCH_APP_KEY}
+
+  laravel-go:
+    <<: *app
+    build: ./laravel-go
+    ports: ["127.0.0.1:8003:8000"]  # host only
+    environment:
+      <<: *db-env
+      APP_KEY: ${BENCH_APP_KEY:?Run ./bench.sh or ./dashboard.sh once — it creates .env with BENCH_APP_KEY}
+
+  nestjs:
+    <<: *app
+    build: ./nestjs
+    ports: ["127.0.0.1:8004:8000"]  # host only
+    environment:
+      <<: *db-env
+
+  # Load generator, run on demand by bench.sh (profile keeps it out of `up`).
+  k6:
+    image: grafana/k6:latest
+    profiles: ["tools"]
+    cpuset: "${K6_CPUSET:-3-9}"
+    volumes:
+      - ./k6:/scripts:ro
+      - ./results:/results

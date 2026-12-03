@@ -1,0 +1,9 @@
+# Caddy: automatic HTTPS in front of the dashboard.
+#   sudo cp deploy/Caddyfile /etc/caddy/Caddyfile && sudo systemctl reload caddy
+bench.example.com {
+	encode gzip
+	reverse_proxy 127.0.0.1:9999 {
+		# Live updates are a server-sent event stream: send each update at once.
+		flush_interval -1
+	}
+}

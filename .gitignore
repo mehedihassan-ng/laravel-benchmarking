@@ -1,0 +1,16 @@
+# Local secrets
+.env
+
+# Dependencies and build output
+node_modules/
+nestjs/dist/
+laravel-php/vendor/
+laravel-rust/target/
+
+# Runtime data written by bench.sh and the dashboard
+results/live/
+results/history/
+results/run.log
+results/raw/warmup-*.json
+
+.DS_Store
