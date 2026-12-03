@@ -3,6 +3,7 @@
 //   DASHBOARD_HOST   address to listen on        (default 127.0.0.1; keep it behind a reverse proxy)
 //   DASHBOARD_PORT   port                        (default 9999)
 //   DASHBOARD_KEY    access key for Start/Stop   (default: a random key, printed at startup)
+//   DASHBOARD_MAX_VUS  most virtual users a run may use (default 256, hard limit 1024)
 //
 // Anyone who can open the page can watch. Starting and stopping a run needs
 // the access key. Only one benchmark runs at a time: while it runs, everyone
@@ -28,6 +29,7 @@ const VISITORS_FILE = join(LIVE, 'visitors.json');
 const RAW = join(ROOT, 'results/raw');
 const HISTORY = join(ROOT, 'results/history');
 const KEEP_HISTORY = 10;
+const MAX_VUS = Math.min(1024, Math.max(1, parseInt(process.env.DASHBOARD_MAX_VUS ?? '256', 10) || 256));
 const APPS = ['laravel-php', 'laravel-rust', 'laravel-go', 'nestjs'];
 const ENDPOINTS = ['ping', 'json', 'chirps', 'chirp', 'mixed'];
 const ACTIVE = new Set(['building', 'starting', 'warmup', 'run']);
@@ -152,7 +154,7 @@ function validOpts(o = {}) {
   return {
     apps: APPS.filter((a) => apps.includes(a)),
     endpoints: ENDPOINTS.filter((e) => endpoints.includes(e)),
-    vus: Math.min(1024, Math.max(1, parseInt(o.vus, 10) || 64)),
+    vus: Math.max(1, parseInt(o.vus, 10) || 64),
     duration: time(o.duration, 30, 600),
     warmup: time(o.warmup, 10, 120),
     fresh: !!o.fresh,
@@ -354,6 +356,7 @@ function broadcast(status, live) {
     viewers: clients.size,
     stack,
     machine,
+    maxVus: MAX_VUS,
     now: Date.now(),
   });
   for (const res of clients) res.write(`data: ${payload}\n\n`);
@@ -402,6 +405,7 @@ function start(body) {
   const opts = validOpts(body);
   const by = clean(body.by) || nextName();
   if (!opts.apps.length || !opts.endpoints.length) return { status: 400, error: 'Pick at least one framework and one endpoint.' };
+  if (opts.vus > MAX_VUS) return { status: 400, error: `At most ${MAX_VUS} virtual users per run on this server.` };
   const s = readStatus();
   if (runner || ACTIVE.has(s.phase)) {
     return { status: 409, error: `${s.by || 'Someone'} is running a benchmark. Watch it live; you can start yours when it finishes.` };

@@ -166,7 +166,7 @@ details summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var
       <fieldset id="appPick"></fieldset>
       <fieldset id="epPick"></fieldset>
       <fieldset id="loadPick"><legend>Load</legend>
-        <label class="muted">VUs <input id="vus" type="number" min="1" max="1024" value="64"></label>
+        <label class="muted">VUs <input id="vus" type="number" min="1" max="256" value="64"></label>
         <label class="muted">Run <input id="duration" type="text" value="30s"></label>
         <label class="muted">Warm-up <input id="warmup" type="text" value="10s"></label>
       </fieldset>
@@ -622,6 +622,8 @@ function render() {
       <td>${esc((h.opts.endpoints || []).join(', '))}</td><td class="num">${h.opts.vus} VUs · ${esc(h.opts.duration)}</td>
       <td>${h.phase === 'done' ? 'finished' : esc(h.phase)}</td>
       <td>${viewing?.id === h.id ? '<button class="small" onclick="closeHistory()">Close</button>' : `<button class="small" onclick="openHistory('${esc(h.id)}')">View</button>`}</td></tr>`).join('') + '</tbody></table>');
+
+  if (state.maxVus) { $('vus').max = state.maxVus; $('vus').title = `1–${state.maxVus}`; }
 
   // stack
   const m = data.machine || state.machine;
