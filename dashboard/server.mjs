@@ -3,7 +3,7 @@
 //   DASHBOARD_HOST   address to listen on        (default 127.0.0.1; keep it behind a reverse proxy)
 //   DASHBOARD_PORT   port                        (default 9999)
 //   DASHBOARD_KEY    access key for Start/Stop   (default: a random key, printed at startup)
-//   DASHBOARD_MAX_VUS  most virtual users a run may use (default 256, hard limit 1024)
+//   DASHBOARD_MAX_VUS  lower the virtual-user limit (default and hard limit: 256; it can never be raised)
 //
 // Anyone who can open the page can watch. Starting and stopping a run needs
 // the access key. Only one benchmark runs at a time: while it runs, everyone
@@ -29,7 +29,9 @@ const VISITORS_FILE = join(LIVE, 'visitors.json');
 const RAW = join(ROOT, 'results/raw');
 const HISTORY = join(ROOT, 'results/history');
 const KEEP_HISTORY = 10;
-const MAX_VUS = Math.min(1024, Math.max(1, parseInt(process.env.DASHBOARD_MAX_VUS ?? '256', 10) || 256));
+// Hard limit, fixed in code: the environment can only lower it, never raise it.
+const HARD_MAX_VUS = 256;
+const MAX_VUS = Math.min(HARD_MAX_VUS, Math.max(1, parseInt(process.env.DASHBOARD_MAX_VUS ?? '', 10) || HARD_MAX_VUS));
 const APPS = ['laravel-php', 'laravel-rust', 'laravel-go', 'nestjs'];
 const ENDPOINTS = ['ping', 'json', 'chirps', 'chirp', 'mixed'];
 const ACTIVE = new Set(['building', 'starting', 'warmup', 'run']);

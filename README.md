@@ -82,7 +82,7 @@ Security notes:
 
 - The dashboard listens on `127.0.0.1` by default. Expose it only through the reverse proxy.
 - The four apps (ports 8001–8004) and the k6 control API (6565) bind to `127.0.0.1` only. k6's API can change a running test, so it must never be public.
-- The page sends a strict Content-Security-Policy and refuses to be framed. The server only accepts fixed framework and endpoint names and caps VUs (≤ 256 by default; set `DASHBOARD_MAX_VUS`, up to 1024) and durations (run ≤ 10 min, warm-up ≤ 2 min).
+- The page sends a strict Content-Security-Policy and refuses to be framed. The server only accepts fixed framework and endpoint names and caps VUs at 256 (fixed in code; `DASHBOARD_MAX_VUS` can only lower it) and durations (run ≤ 10 min, warm-up ≤ 2 min).
 - Anyone with the key can tie up the server's CPU for the length of a run. That is the point of the tool, so share the key with care.
 
 To poke an app by hand (run `./bench.sh` or `./dashboard.sh` once first; it creates `.env` with the app key):
